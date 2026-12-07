@@ -456,7 +456,12 @@ func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			command := m.actionCmd(m.currentProfileName(), verb, "docker", verb, c.ID)
 			return m, tea.Batch(command, spinnerTick())
 		}
+	case "X":
+		return m.stopSelectedGroup()
 	case "d":
+		if m.selectedGroupName() != "" {
+			return m.confirmGroupDelete()
+		}
 		if c := m.selectedContainer(); c != nil {
 			if action, active := m.activeContainerAction(c.ID); active {
 				m.status = actionProgressLabel(action.label) + " " + c.Name
@@ -500,6 +505,9 @@ func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) dispatchDelete() (tea.Model, tea.Cmd) {
+	if m.deleteGroup != "" {
+		return m.dispatchGroupDelete()
+	}
 	if c := m.deleteTarget(); c != nil && c.State != "running" {
 		m.confirmDelete = false
 		m.deleteProfile, m.deleteID, m.deleteChoice = "", "", 0
@@ -534,6 +542,12 @@ func (m model) actionMenuItems() []actionMenuItem {
 			containerLabel = "start " + containerName
 		}
 	}
+	group := m.selectedGroupName()
+	groupBusy := group != "" && m.composeBusy(group)
+	groupName := "selected compose project"
+	if group != "" {
+		groupName = group
+	}
 	followLabel := "follow logs for " + containerName
 	if m.follow {
 		followLabel = "pause logs for " + containerName
@@ -552,6 +566,8 @@ func (m model) actionMenuItems() []actionMenuItem {
 		{label: "restart " + containerName, shortcut: "t", enabled: container != nil && !containerBusy},
 		{label: "open shell in " + containerName, shortcut: "e", enabled: container != nil && !containerBusy && container.State == "running"},
 		{label: "delete " + containerName, shortcut: "d", enabled: container != nil && !containerBusy && container.State != "running"},
+		{label: "stop all containers in " + groupName, shortcut: "X", enabled: group != "" && !groupBusy && len(m.composeIDs(group, true)) > 0},
+		{label: "delete all containers in " + groupName, shortcut: "d", enabled: group != "" && !groupBusy},
 		{label: "reload logs for " + containerName, shortcut: "l", enabled: container != nil},
 		{label: followLabel, shortcut: "f", enabled: container != nil},
 		{label: "load all logs for " + containerName, shortcut: "home", enabled: container != nil},
@@ -625,10 +641,18 @@ func shortcutKey(shortcut string) tea.KeyMsg {
 }
 
 func (m *model) validateDeleteConfirmation() {
-	if !m.confirmDelete || m.deleteTarget() != nil {
+	if !m.confirmDelete {
 		return
 	}
-	m.cancelDeleteConfirmation("delete canceled: container changed")
+	if m.deleteGroup != "" {
+		if m.deleteProfile != m.currentProfileName() || len(m.composeIDs(m.deleteGroup, false)) == 0 {
+			m.cancelDeleteConfirmation("delete canceled: project changed")
+		}
+		return
+	}
+	if m.deleteTarget() == nil {
+		m.cancelDeleteConfirmation("delete canceled: container changed")
+	}
 }
 
 func (m model) deleteTarget() *container {
@@ -645,7 +669,7 @@ func (m model) deleteTarget() *container {
 
 func (m *model) cancelDeleteConfirmation(status string) {
 	m.confirmDelete = false
-	m.deleteProfile, m.deleteID, m.deleteChoice = "", "", 0
+	m.deleteProfile, m.deleteID, m.deleteGroup, m.deleteChoice = "", "", "", 0
 	m.status = status
 }
 
@@ -738,20 +762,24 @@ func (m model) hasActiveProfileAction() bool {
 }
 
 func (m *model) actionCmd(profileName, label, command string, args ...string) tea.Cmd {
-	m.nextActionID++
-	requestID := m.nextActionID
 	action := activeAction{label: label}
 	if command == "docker" && len(args) > 1 {
 		action.containerID = args[len(args)-1]
 	}
-	if m.activeActions == nil {
-		m.activeActions = make(map[uint64]activeAction)
-	}
-	m.activeActions[requestID] = action
+	requestID := m.trackAction(action)
 	backend := m.currentBackend()
 	return func() tea.Msg {
 		return actionMsg{requestID: requestID, label: label, err: backend.Action(profileName, command, args...)}
 	}
+}
+
+func (m *model) trackAction(action activeAction) uint64 {
+	m.nextActionID++
+	if m.activeActions == nil {
+		m.activeActions = make(map[uint64]activeAction)
+	}
+	m.activeActions[m.nextActionID] = action
+	return m.nextActionID
 }
 
 // Preserve the selected identity when possible; never reuse a filtered row index.

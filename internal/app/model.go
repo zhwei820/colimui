@@ -117,6 +117,7 @@ type model struct {
 	confirmDelete    bool
 	deleteProfile    string
 	deleteID         string
+	deleteGroup      string
 	deleteChoice     int
 	logs             []string
 	logPartial       string

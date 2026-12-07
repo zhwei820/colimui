@@ -20,6 +20,7 @@ type fakeBackend struct {
 	actionCommand     string
 	actionArgs        []string
 	actionCalls       int
+	actionLog         [][]string
 	logProfileName    string
 	logID             string
 	logFollow         bool
@@ -48,6 +49,7 @@ func (b *fakeBackend) Action(profileName, command string, args ...string) error 
 	b.actionProfileName = profileName
 	b.actionCommand = command
 	b.actionArgs = args
+	b.actionLog = append(b.actionLog, append([]string{command}, args...))
 	return nil
 }
 

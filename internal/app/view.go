@@ -107,11 +107,21 @@ func (m model) renderCleanupConfirmation() string {
 }
 
 func (m model) renderDeleteConfirmation() string {
-	name := "this container"
-	if target := m.deleteTarget(); target != nil {
-		name = target.Name
+	var lines []string
+	if m.deleteGroup != "" {
+		total, running := len(m.composeIDs(m.deleteGroup, false)), len(m.composeIDs(m.deleteGroup, true))
+		lines = []string{titleStyle.Render("delete compose project?"), "", fmt.Sprintf("Remove all %d containers in %s?", total, sanitizeText(m.deleteGroup))}
+		if running > 0 {
+			lines = append(lines, fmt.Sprintf("%d running containers are stopped first.", running))
+		}
+		lines = append(lines, mutedStyle.Render("Volumes and networks are kept. This cannot be undone."), "")
+	} else {
+		name := "this container"
+		if target := m.deleteTarget(); target != nil {
+			name = target.Name
+		}
+		lines = []string{titleStyle.Render("delete container?"), "", "Remove " + sanitizeText(name) + "?", mutedStyle.Render("This cannot be undone."), ""}
 	}
-	lines := []string{titleStyle.Render("delete container?"), "", "Remove " + sanitizeText(name) + "?", mutedStyle.Render("This cannot be undone."), ""}
 	for index, option := range []string{"cancel", "delete"} {
 		line := "  " + option
 		if index == m.deleteChoice {
@@ -267,6 +277,10 @@ func (m model) renderContainers(height, width int) string {
 					marker = "▼"
 				}
 				summary := groupSummary(group, m.containers)
+				if action, busy := m.activeContainerAction(composeActionKey(item.group)); busy {
+					marker = spinnerFrames[m.spinnerFrame]
+					summary = actionProgressLabel(action.label)
+				}
 				summaryWidth := min(len(summary), max(4, rowWidth-9))
 				nameWidth := min(18, max(4, rowWidth-summaryWidth-5))
 				summary = truncate(summary, summaryWidth)
