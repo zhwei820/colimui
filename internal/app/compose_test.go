@@ -114,6 +114,24 @@ func TestDeleteComposeProjectForceRemovesAll(t *testing.T) {
 	}
 }
 
+func TestDeleteOnComposeContainerRemovesWholeProject(t *testing.T) {
+	backend := &fakeBackend{}
+	m := composeModel(backend)
+	m.containerIndex = m.findContainerItem("db")
+	got, _ := pressRune(t, m, 'd')
+	if !got.confirmDelete || got.deleteGroup != "shop" || got.deleteID != "" {
+		t.Fatalf("confirm = %t group %q id %q", got.confirmDelete, got.deleteGroup, got.deleteID)
+	}
+	got, cmd := pressRune(t, got, 'y')
+	if msg := runAction(t, cmd); msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	want := [][]string{{"docker", "rm", "-f", "api", "db", "web"}}
+	if !reflect.DeepEqual(backend.actionLog, want) {
+		t.Fatalf("actions = %v, want %v", backend.actionLog, want)
+	}
+}
+
 func TestDeleteComposeProjectCanceledWhenProjectDisappears(t *testing.T) {
 	m := composeModel(&fakeBackend{})
 	got, _ := pressRune(t, m, 'd')

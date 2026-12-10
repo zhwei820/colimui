@@ -459,7 +459,7 @@ func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "X":
 		return m.stopSelectedGroup()
 	case "d":
-		if m.selectedGroupName() != "" {
+		if m.deleteGroupName() != "" {
 			return m.confirmGroupDelete()
 		}
 		if c := m.selectedContainer(); c != nil {
@@ -544,6 +544,11 @@ func (m model) actionMenuItems() []actionMenuItem {
 	if group != "" {
 		groupName = group
 	}
+	deleteGroup := m.deleteGroupName()
+	deleteGroupName := "selected compose project"
+	if deleteGroup != "" {
+		deleteGroupName = deleteGroup
+	}
 	followLabel := "follow logs for " + containerName
 	if m.follow {
 		followLabel = "pause logs for " + containerName
@@ -561,9 +566,9 @@ func (m model) actionMenuItems() []actionMenuItem {
 		{label: containerLabel, shortcut: "enter", enabled: container != nil && !containerBusy},
 		{label: "restart " + containerName, shortcut: "t", enabled: container != nil && !containerBusy},
 		{label: "open shell in " + containerName, shortcut: "e", enabled: container != nil && !containerBusy && container.State == "running"},
-		{label: "delete " + containerName, shortcut: "d", enabled: container != nil && !containerBusy},
+		{label: "delete " + containerName, shortcut: "d", enabled: container != nil && container.ComposeProject == "" && !containerBusy},
 		{label: "stop all containers in " + groupName, shortcut: "X", enabled: group != "" && !groupBusy && len(m.composeIDs(group, true)) > 0},
-		{label: "delete all containers in " + groupName, shortcut: "d", enabled: group != "" && !groupBusy},
+		{label: "delete all containers in " + deleteGroupName, shortcut: "d", enabled: deleteGroup != "" && !m.composeBusy(deleteGroup)},
 		{label: "reload logs for " + containerName, shortcut: "l", enabled: container != nil},
 		{label: followLabel, shortcut: "f", enabled: container != nil},
 		{label: "load all logs for " + containerName, shortcut: "home", enabled: container != nil},

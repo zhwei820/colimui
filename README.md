@@ -72,7 +72,7 @@ go install github.com/leodeim/colimui@latest
 | `m` | Enable/disable the macOS menu bar item (saved for future runs) |
 | `t` | Restart the selected container |
 | `e` | Open an interactive shell in the selected container |
-| `d` | Open deletion confirmation for the selected container (running ones are force-removed), or for every container of the selected compose project |
+| `d` | Open deletion confirmation for the selected container (running ones are force-removed); on a compose project row or any of its containers, for every container of that project |
 | `X` | Stop every running container of the selected compose project |
 | `y` / `n` | Confirm/cancel deletion |
 | `y` | Copy the selected container's details to the clipboard |

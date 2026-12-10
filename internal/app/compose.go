@@ -51,8 +51,21 @@ func (m model) stopSelectedGroup() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.composeActionCmd(project, "stop all", steps), spinnerTick())
 }
 
+// deleteGroupName is the project d removes: the selected project header, or
+// the project of the selected container, so d on a compose service removes
+// the whole project.
+func (m model) deleteGroupName() string {
+	if project := m.selectedGroupName(); project != "" {
+		return project
+	}
+	if c := m.selectedContainer(); c != nil {
+		return c.ComposeProject
+	}
+	return ""
+}
+
 func (m model) confirmGroupDelete() (tea.Model, tea.Cmd) {
-	project := m.selectedGroupName()
+	project := m.deleteGroupName()
 	if project == "" || m.composeBusy(project) {
 		return m, nil
 	}
