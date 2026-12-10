@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ type fakeBackend struct {
 	actionCommand     string
 	actionArgs        []string
 	actionCalls       int
+
 	actionLog         [][]string
 	logProfileName    string
 	logID             string
@@ -138,6 +140,27 @@ func TestDeleteConfirmationStaysWithOriginalContainer(t *testing.T) {
 	_ = command()
 	if len(backend.actionArgs) == 0 || backend.actionArgs[len(backend.actionArgs)-1] != "one" {
 		t.Fatalf("deleted %v, want container one", backend.actionArgs)
+	}
+}
+
+func TestDeleteRunningContainerForceRemoves(t *testing.T) {
+	backend := &fakeBackend{}
+	m := newModel(backend, func() tea.Cmd { return nil })
+	m.width, m.height = 100, 24
+	m.profiles = []profile{{Name: "default", Status: "Running"}}
+	m.containers = []container{{ID: "one", Name: "one", State: "running"}}
+	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	got := updated.(model)
+	if !got.confirmDelete || !strings.Contains(got.View(), "It is running and will be force-removed.") {
+		t.Fatalf("running delete confirm = %t status %q", got.confirmDelete, got.status)
+	}
+	_, command := got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	if command == nil {
+		t.Fatal("delete confirmation did not dispatch")
+	}
+	_ = command()
+	if want := []string{"rm", "-f", "one"}; !reflect.DeepEqual(backend.actionArgs, want) {
+		t.Fatalf("args = %v, want %v", backend.actionArgs, want)
 	}
 }
 

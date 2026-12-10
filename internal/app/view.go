@@ -112,15 +112,20 @@ func (m model) renderDeleteConfirmation() string {
 		total, running := len(m.composeIDs(m.deleteGroup, false)), len(m.composeIDs(m.deleteGroup, true))
 		lines = []string{titleStyle.Render("delete compose project?"), "", fmt.Sprintf("Remove all %d containers in %s?", total, sanitizeText(m.deleteGroup))}
 		if running > 0 {
-			lines = append(lines, fmt.Sprintf("%d running containers are stopped first.", running))
+			lines = append(lines, fmt.Sprintf("%d running containers are force-removed.", running))
 		}
 		lines = append(lines, mutedStyle.Render("Volumes and networks are kept. This cannot be undone."), "")
 	} else {
 		name := "this container"
-		if target := m.deleteTarget(); target != nil {
+		target := m.deleteTarget()
+		if target != nil {
 			name = target.Name
 		}
-		lines = []string{titleStyle.Render("delete container?"), "", "Remove " + sanitizeText(name) + "?", mutedStyle.Render("This cannot be undone."), ""}
+		lines = []string{titleStyle.Render("delete container?"), "", "Remove " + sanitizeText(name) + "?"}
+		if target != nil && target.State == "running" {
+			lines = append(lines, "It is running and will be force-removed.")
+		}
+		lines = append(lines, mutedStyle.Render("This cannot be undone."), "")
 	}
 	for index, option := range []string{"cancel", "delete"} {
 		line := "  " + option

@@ -64,8 +64,8 @@ func (m model) confirmGroupDelete() (tea.Model, tea.Cmd) {
 }
 
 // dispatchGroupDelete re-reads the project at confirm time so containers that
-// appeared while the dialog was open are removed too. Running containers are
-// stopped first so they get a graceful SIGTERM instead of rm -f's SIGKILL.
+// appeared while the dialog was open are removed too. rm -f kills running
+// containers without a graceful stop.
 func (m model) dispatchGroupDelete() (tea.Model, tea.Cmd) {
 	project := m.deleteGroup
 	ids := m.composeIDs(project, false)
@@ -75,11 +75,7 @@ func (m model) dispatchGroupDelete() (tea.Model, tea.Cmd) {
 	}
 	m.confirmDelete = false
 	m.deleteProfile, m.deleteGroup, m.deleteChoice = "", "", 0
-	var steps [][]string
-	if running := m.composeIDs(project, true); len(running) > 0 {
-		steps = append(steps, append([]string{"stop"}, running...))
-	}
-	steps = append(steps, append([]string{"rm"}, ids...))
+	steps := [][]string{append([]string{"rm", "-f"}, ids...)}
 	m.status = fmt.Sprintf("deleting %d containers in %s", len(ids), project)
 	return m, tea.Batch(m.composeActionCmd(project, "delete all", steps), spinnerTick())
 }

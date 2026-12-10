@@ -90,7 +90,7 @@ func TestStopComposeProjectIgnoredOnContainerRow(t *testing.T) {
 	}
 }
 
-func TestDeleteComposeProjectStopsThenRemovesAll(t *testing.T) {
+func TestDeleteComposeProjectForceRemovesAll(t *testing.T) {
 	backend := &fakeBackend{}
 	m := composeModel(backend)
 	got, cmd := pressRune(t, m, 'd')
@@ -98,7 +98,7 @@ func TestDeleteComposeProjectStopsThenRemovesAll(t *testing.T) {
 		t.Fatalf("confirm = %t group %q", got.confirmDelete, got.deleteGroup)
 	}
 	view := got.View()
-	if !strings.Contains(view, "delete compose project?") || !strings.Contains(view, "Remove all 3 containers in shop?") {
+	if !strings.Contains(view, "delete compose project?") || !strings.Contains(view, "Remove all 3 containers in shop?") || !strings.Contains(view, "2 running containers are force-removed.") {
 		t.Fatalf("dialog missing project summary:\n%s", view)
 	}
 	got, cmd = pressRune(t, got, 'y')
@@ -108,7 +108,7 @@ func TestDeleteComposeProjectStopsThenRemovesAll(t *testing.T) {
 	if msg := runAction(t, cmd); msg.err != nil {
 		t.Fatal(msg.err)
 	}
-	want := [][]string{{"docker", "stop", "api", "web"}, {"docker", "rm", "api", "db", "web"}}
+	want := [][]string{{"docker", "rm", "-f", "api", "db", "web"}}
 	if !reflect.DeepEqual(backend.actionLog, want) {
 		t.Fatalf("actions = %v, want %v", backend.actionLog, want)
 	}

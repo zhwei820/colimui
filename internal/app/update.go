@@ -467,14 +467,10 @@ func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.status = actionProgressLabel(action.label) + " " + c.Name
 				return m, nil
 			}
-			if c.State == "running" {
-				m.status = "stop the container before deleting it"
-			} else {
-				m.confirmDelete = true
-				m.deleteProfile, m.deleteID = m.currentProfileName(), c.ID
-				m.deleteChoice = 0
-				m.status = "delete " + c.Name + "? y/n"
-			}
+			m.confirmDelete = true
+			m.deleteProfile, m.deleteID = m.currentProfileName(), c.ID
+			m.deleteChoice = 0
+			m.status = "delete " + c.Name + "? y/n"
 		}
 	case "y":
 		return m.copySelectedDetails()
@@ -508,11 +504,11 @@ func (m model) dispatchDelete() (tea.Model, tea.Cmd) {
 	if m.deleteGroup != "" {
 		return m.dispatchGroupDelete()
 	}
-	if c := m.deleteTarget(); c != nil && c.State != "running" {
+	if c := m.deleteTarget(); c != nil {
 		m.confirmDelete = false
 		m.deleteProfile, m.deleteID, m.deleteChoice = "", "", 0
 		m.status = "deleting " + c.Name
-		return m, m.actionCmd(m.currentProfileName(), "delete", "docker", "rm", c.ID)
+		return m, m.actionCmd(m.currentProfileName(), "delete", "docker", "rm", "-f", c.ID)
 	}
 	m.cancelDeleteConfirmation("delete canceled: container changed")
 	return m, nil
@@ -565,7 +561,7 @@ func (m model) actionMenuItems() []actionMenuItem {
 		{label: containerLabel, shortcut: "enter", enabled: container != nil && !containerBusy},
 		{label: "restart " + containerName, shortcut: "t", enabled: container != nil && !containerBusy},
 		{label: "open shell in " + containerName, shortcut: "e", enabled: container != nil && !containerBusy && container.State == "running"},
-		{label: "delete " + containerName, shortcut: "d", enabled: container != nil && !containerBusy && container.State != "running"},
+		{label: "delete " + containerName, shortcut: "d", enabled: container != nil && !containerBusy},
 		{label: "stop all containers in " + groupName, shortcut: "X", enabled: group != "" && !groupBusy && len(m.composeIDs(group, true)) > 0},
 		{label: "delete all containers in " + groupName, shortcut: "d", enabled: group != "" && !groupBusy},
 		{label: "reload logs for " + containerName, shortcut: "l", enabled: container != nil},
