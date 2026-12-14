@@ -398,24 +398,41 @@ func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.status = "menu bar item " + onOff(m.menubar)
 		m.persistSetting(func(s *settings) { s.Menubar = new(m.menubar) })
 	case "s":
-		if p := m.currentProfile(); !m.hasActiveProfileAction() && (p == nil || !isRunning(p.Status)) {
-			name := m.currentProfileName()
-			m.status = "starting " + name
-			command := m.actionCmd(name, "start", "colima", "start", "--profile", name)
-			return m, tea.Batch(command, spinnerTick())
+		if m.explainProfileBusy() {
+			return m, nil
 		}
+		if p := m.currentProfile(); p != nil && isRunning(p.Status) {
+			m.status = p.Name + " is already running (S restarts it)"
+			return m, nil
+		}
+		name := m.currentProfileName()
+		m.status = "starting " + name
+		command := m.actionCmd(name, "start", "colima", "start", "--profile", name)
+		return m, tea.Batch(command, spinnerTick())
 	case "x":
-		if p := m.currentProfile(); !m.hasActiveProfileAction() && p != nil && isRunning(p.Status) {
-			m.status = "stopping " + p.Name
-			command := m.actionCmd(p.Name, "stop", "colima", "stop", "--profile", p.Name)
-			return m, tea.Batch(command, spinnerTick())
+		if m.explainProfileBusy() {
+			return m, nil
 		}
+		p := m.currentProfile()
+		if p == nil || !isRunning(p.Status) {
+			m.status = m.currentProfileName() + " is not running"
+			return m, nil
+		}
+		m.status = "stopping " + p.Name
+		command := m.actionCmd(p.Name, "stop", "colima", "stop", "--profile", p.Name)
+		return m, tea.Batch(command, spinnerTick())
 	case "S":
-		if p := m.currentProfile(); !m.hasActiveProfileAction() && p != nil && isRunning(p.Status) {
-			m.status = "restarting " + p.Name
-			command := m.actionCmd(p.Name, "restart", "colima", "restart", "--profile", p.Name)
-			return m, tea.Batch(command, spinnerTick())
+		if m.explainProfileBusy() {
+			return m, nil
 		}
+		p := m.currentProfile()
+		if p == nil || !isRunning(p.Status) {
+			m.status = m.currentProfileName() + " is not running (s starts it)"
+			return m, nil
+		}
+		m.status = "restarting " + p.Name
+		command := m.actionCmd(p.Name, "restart", "colima", "restart", "--profile", p.Name)
+		return m, tea.Batch(command, spinnerTick())
 	case "e":
 		if c := m.selectedContainer(); c != nil {
 			if action, active := m.activeContainerAction(c.ID); active {
@@ -754,12 +771,26 @@ func (m model) activeContainerAction(id string) (activeAction, bool) {
 }
 
 func (m model) hasActiveProfileAction() bool {
+	_, ok := m.activeProfileAction()
+	return ok
+}
+
+func (m model) activeProfileAction() (activeAction, bool) {
 	for _, action := range m.activeActions {
 		if action.containerID == "" {
-			return true
+			return action, true
 		}
 	}
-	return false
+	return activeAction{}, false
+}
+
+// explainProfileBusy reports in the status bar why a colima key was ignored.
+func (m *model) explainProfileBusy() bool {
+	action, ok := m.activeProfileAction()
+	if ok {
+		m.status = "colima is busy: " + action.label + " still running"
+	}
+	return ok
 }
 
 func (m *model) actionCmd(profileName, label, command string, args ...string) tea.Cmd {

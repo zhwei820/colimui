@@ -806,3 +806,39 @@ func TestUsageListsEveryCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileKeysExplainWhyTheyAreIgnored(t *testing.T) {
+	for _, tc := range []struct {
+		key, profileStatus string
+		busy               bool
+		want               string
+	}{
+		{"s", "Stopped", true, "colima is busy: start still running"},
+		{"x", "Running", true, "colima is busy: start still running"},
+		{"S", "Running", true, "colima is busy: start still running"},
+		{"s", "Running", false, "default is already running (S restarts it)"},
+		{"x", "Stopped", false, "default is not running"},
+		{"S", "Stopped", false, "default is not running (s starts it)"},
+	} {
+		backend := &fakeBackend{}
+		m := newModel(backend, func() tea.Cmd { return nil })
+		m.profiles = []profile{{Name: "default", Status: tc.profileStatus}}
+		if tc.busy {
+			m.activeActions = map[uint64]activeAction{1: {label: "start"}}
+		}
+		updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tc.key)})
+		if got := updated.(model).status; cmd != nil || got != tc.want {
+			t.Fatalf("%s on %s busy=%t: status %q cmd %t, want %q", tc.key, tc.profileStatus, tc.busy, got, cmd != nil, tc.want)
+		}
+	}
+}
+
+func TestStartKeyRunsColimaStart(t *testing.T) {
+	backend := &fakeBackend{}
+	m := newModel(backend, func() tea.Cmd { return nil })
+	m.profiles = []profile{{Name: "default", Status: "Stopped"}}
+	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	if got := updated.(model); cmd == nil || got.status != "starting default" || !got.hasActiveProfileAction() {
+		t.Fatalf("start = status %q cmd %t", got.status, cmd != nil)
+	}
+}

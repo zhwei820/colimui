@@ -29,12 +29,27 @@ func (execBackend) Containers(profileName string) ([]container, error) {
 	return listContainers(profileName)
 }
 
+// actionTimeout bounds a start/stop/rm so a hung colima start cannot block
+// every later profile action; a first start that pulls the VM image needs minutes.
+const actionTimeout = 10 * time.Minute
+
 func (execBackend) Action(profileName, command string, args ...string) error {
-	cmd := exec.Command(command, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, command, args...)
 	if command == "docker" {
 		cmd.Env = dockerEnv(profileName)
 	}
+	// A grandchild that inherits the output pipe would otherwise keep Wait blocked after the kill.
+	cmd.WaitDelay = 5 * time.Second
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		err = fmt.Errorf("%s %s timed out after %s", command, strings.Join(args, " "), actionTimeout)
+		if command == "colima" {
+			err = fmt.Errorf("%w; try: colima stop -f --profile %s", err, profileName)
+		}
+		return err
+	}
 	if err != nil && len(output) > 0 {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(output)))
 	}
